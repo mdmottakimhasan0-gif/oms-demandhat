@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Demand Hat - Pro OMS</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+
+    <style>
+        :root { --primary: #4f46e5; --secondary: #2563eb; --bg: #f3f4f6; --surface: #ffffff; --text: #1f2937; --text-muted: #6b7280; --danger: #ef4444; --success: #10b981; --warning: #f59e0b; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background: var(--bg); color: var(--text); overflow-x: hidden; }
+        
+        /* Header & Login */
+        .app-header { display: none; background: var(--surface); padding: 15px 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+        .app-header h2 { font-size: 1.2rem; color: var(--primary); }
+        .menu-toggle { background: none; border: none; font-size: 1.5rem; color: var(--text); cursor: pointer; }
+        
+        .login-wrapper { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+        .login-container { width: 100%; max-width: 400px; background: var(--surface); padding: 40px 30px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.08); text-align: center; }
+        .login-container h2 { margin-bottom: 30px; color: var(--primary); font-size: 24px; }
+        .input-wrapper { position: relative; margin-bottom: 20px; }
+        .input-wrapper i { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--text-muted); }
+        .input-wrapper input, .input-wrapper select { width: 100%; padding: 15px 15px 15px 45px; border: 1px solid #e5e7eb; border-radius: 12px; font-size: 16px; outline: none; transition: 0.3s; background: #fff;}
+        .btn-main { width: 100%; padding: 15px; border: none; border-radius: 12px; background: var(--primary); color: #fff; font-size: 16px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        #login-error { color: var(--danger); margin-top: 15px; font-size: 14px; }
+
+        /* Sidebar */
+        .sidebar { position: fixed; top: 0; left: 0; width: 260px; height: 100vh; background: var(--surface); display: flex; flex-direction: column; padding: 20px; transition: 0.3s ease-in-out; z-index: 1000; box-shadow: 2px 0 15px rgba(0,0,0,0.05); }
+        .sidebar h2 { font-size: 22px; color: var(--primary); margin-bottom: 30px;}
+        .nav-btn { margin-bottom: 10px; padding: 15px; width: 100%; border: none; border-radius: 12px; background: transparent; color: var(--text); font-size: 16px; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 10px; font-weight: 500; transition: 0.3s;}
+        .nav-btn:hover, .nav-btn.active { background: var(--primary); color: #fff; }
+        .logout-btn { margin-top: auto; color: var(--danger); background: transparent; border: none; padding: 15px; text-align: left; cursor: pointer; display: flex; gap: 10px; font-weight: bold; font-size: 16px;}
+        .sidebar-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 999; }
+
+        /* Main Area */
+        .main { margin-left: 260px; padding: 30px; transition: 0.3s; }
+        .section-title { font-size: 1.3rem; margin-bottom: 20px; color: var(--text); display: flex; justify-content: space-between; align-items: center;}
+        
+        /* Cards */
+        .grid-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        .card { background: var(--surface); padding: 20px; border-radius: 16px; box-shadow: 0 4px 15px rgba(0,0,0,0.03); border-left: 5px solid var(--primary); }
+        .card h3 { font-size: 13px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 5px;}
+        .card p { font-size: 24px; font-weight: bold; color: var(--text); }
+
+        .attendance-widget { background: var(--surface); padding: 20px; border-radius: 16px; margin-bottom: 20px; display: flex; gap: 15px; }
+        .att-btn { flex: 1; padding: 15px; border: none; border-radius: 12px; font-weight: bold; color: white; cursor: pointer; font-size: 16px; transition: 0.3s;}
+        .btn-in { background: var(--success); }
+        .btn-out { background: var(--danger); }
+        .att-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* Tables */
+        .table-responsive { overflow-x: auto; background: var(--surface); border-radius: 16px; margin-bottom: 20px;}
+        table { width: 100%; border-collapse: collapse; min-width: 600px; }
+        th, td { padding: 15px; text-align: left; border-bottom: 1px solid #f3f4f6; font-size: 14px;}
+        th { background: #f8fafc; color: var(--text-muted); font-weight: 600; }
+        .badge { padding: 5px 10px; border-radius: 20px; font-size: 12px; font-weight: bold; color: #fff;}
+        .badge-manager { background: var(--primary); }
+        .badge-present { background: var(--success); }
+
+        @media(max-width: 768px) {
+            .app-header { display: flex; }
+            .sidebar { transform: translateX(-100%); width: 280px; }
+            .sidebar.open { transform: translateX(0); }
+            .main { margin-left: 0; padding: 15px; }
+            .sidebar-overlay.active { display: block; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="login-screen" class="login-wrapper">
+    <div class="login-container">
+        <h2>Demand Hat OMS</h2>
+        <div class="input-wrapper"><i class="fa-solid fa-user"></i><input type="text" id="username" placeholder="Username"></div>
+        <div class="input-wrapper"><i class="fa-solid fa-lock"></i><input type="password" id="password" placeholder="Password"></div>
+        <button class="btn-main" onclick="login()">Log In</button>
+        <p id="login-error"></p>
+    </div>
+</div>
+
+<div id="dashboard" style="display:none;">
+    <div class="app-header">
+        <h2>Demand Hat OMS</h2>
+        <button class="menu-toggle" onclick="toggleSidebar()"><i class="fa-solid fa-bars"></i></button>
+    </div>
+    <div class="sidebar-overlay" onclick="toggleSidebar()"></div>
+
+    <div class="sidebar" id="sidebar">
+        <h2 style="display:flex; justify-content:space-between;">Menu <button style="background:none; border:none; color:#6b7280;" onclick="toggleSidebar()"><i class="fa-solid fa-times"></i></button></h2>
+        
+        <div id="admin-menu" style="display:none;">
+            <button onclick="showPanel('summary')" class="nav-btn active"><i class="fa-solid fa-chart-pie"></i> Dashboard</button>
+            <button onclick="showPanel('attendance')" class="nav-btn"><i class="fa-solid fa-clock"></i> Attendance</button>
+            <button onclick="showPanel('employee')" class="nav-btn"><i class="fa-solid fa-users-gear"></i> Manage Staff</button>
+            <button onclick="showPanel('monthly')" class="nav-btn"><i class="fa-solid fa-calendar-days"></i> Monthly Report</button>
+        </div>
+        
+        <div id="staff-menu" style="display:none;">
+            <button onclick="showPanel('staff-workspace')" class="nav-btn active"><i class="fa-solid fa-file-pen"></i> My Workspace</button>
+        </div>
+        <button onclick="logout()" class="logout-btn"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
+    </div>
+
+    <div class="main">
+        <div id="summary-panel" class="panel">
+            <h2 class="section-title">Overview (All Staff)</h2>
+            <div class="grid-cards">
+                <div class="card"><h3>Total Calls</h3><p id="admin-total-calls">0</p></div>
+                <div class="card" style="border-left-color: var(--warning)"><h3>Call Received</h3><p id="admin-call-received">0</p></div>
+                <div class="card" style="border-left-color: var(--success)"><h3>Est. Delivery</h3><p id="admin-estimated-delivery">0</p></div>
+            </div>
+            <h2 class="section-title">Merchant Report</h2>
+            <div class="table-responsive">
+                <table id="admin-manager-table">
+                    <thead><tr><th>Manager</th><th>M1 Del.</th><th>M1 Zone</th><th>M2 Del.</th><th>M2 Zone</th><th>Total Del.</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="attendance-panel" class="panel" style="display:none;">
+            <h2 class="section-title">Today's Attendance</h2>
+            <div class="table-responsive">
+                <table id="admin-attendance-table">
+                    <thead><tr><th>Name</th><th>Role</th><th>In Time</th><th>Out Time</th><th>Status</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="employee-panel" class="panel" style="display:none;">
+            <div class="section-title"><span>Staff Directory</span> <button class="btn-main" style="width:auto; padding:8px 15px;" onclick="toggleAddForm()">+ Add New</button></div>
+            <div id="add-form" style="display:none; background:white; padding:20px; border-radius:15px; margin-bottom:20px;">
+                <input type="text" id="new-name" placeholder="Full Name" style="width:100%; padding:10px; margin-bottom:10px;">
+                <input type="text" id="new-user" placeholder="Username" style="width:100%; padding:10px; margin-bottom:10px;">
+                <input type="text" id="new-pass" placeholder="Password" value="123456" style="width:100%; padding:10px; margin-bottom:10px;">
+                <select id="new-role" style="width:100%; padding:10px; margin-bottom:10px;">
+                    <option value="employee">Employee</option>
+                    <option value="manager">Manager</option>
+                </select>
+                <button class="btn-main" onclick="addEmployee()">Create Account</button>
+            </div>
+            <div class="table-responsive">
+                <table id="staff-table">
+                    <thead><tr><th>Name</th><th>Role</th><th>Username</th><th>Action</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="staff-workspace-panel" class="panel" style="display:none;">
+            <h2 class="section-title">Daily Attendance</h2>
+            <div class="attendance-widget">
+                <button id="btn-office-in" class="att-btn btn-in" onclick="punchAttendance('in')">Office In</button>
+                <button id="btn-office-out" class="att-btn btn-out" onclick="punchAttendance('out')">Office Out</button>
+            </div>
+            <p id="att-status" style="text-align:center; font-weight:bold; margin-bottom:20px;"></p>
+
+            <div id="mgr-section" style="display:none; background: #eef2ff; padding:20px; border-radius:15px; margin-bottom:20px; border:1px solid #4f46e5;">
+                <h3 style="margin-bottom:15px;">Manager Merchant Entry</h3>
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+                    <input type="number" id="m1d" placeholder="M1 Delivery">
+                    <input type="number" id="m1z" placeholder="M1 Zone">
+                    <input type="number" id="m2d" placeholder="M2 Delivery">
+                    <input type="number" id="m2z" placeholder="M2 Zone">
+                </div>
+                <button class="btn-main" style="margin-top:10px;" onclick="submitMerchant()">Submit Merchant Data</button>
+            </div>
+
+            <div style="background:white; padding:20px; border-radius:15px;">
+                <h3 style="margin-bottom:15px;">Call Report</h3>
+                <input type="number" id="my-calls" placeholder="Total Calls" style="width:100%; padding:12px; margin-bottom:10px;">
+                <input type="number" id="my-received" placeholder="Calls Received" style="width:100%; padding:12px; margin-bottom:10px;">
+                <input type="number" id="my-delivery" placeholder="Estimated Delivery" style="width:100%; padding:12px; margin-bottom:10px;">
+                <button class="btn-main" onclick="submitCallReport()">Submit Report</button>
+            </div>
+        </div>
+        
+        <div id="monthly-panel" class="panel" style="display:none;">
+            <h2 class="section-title">History Logs</h2>
+            <div class="table-responsive">
+                <table id="history-table">
+                    <thead><tr><th>Date</th><th>Name</th><th>Calls</th><th>Del.</th><th>In</th><th>Out</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// --- FIREBASE CONFIG ---
+const firebaseConfig = {
+    apiKey: "AIzaSyB63Ygh19fiHqEZSjMVFTM9ZnGxDGDVwUo",
+    authDomain: "demandhat-oms.firebaseapp.com",
+    databaseURL: "https://demandhat-oms-default-rtdb.firebaseio.com",
+    projectId: "demandhat-oms",
+    storageBucket: "demandhat-oms.firebasestorage.app",
+    messagingSenderId: "848971222515",
+    appId: "1:848971222515:web:c49cd5dbf0a8867ac69686",
+    measurementId: "G-KFPBHCVR1W"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+const adminCred = {user: 'mottakim24', pass: 'zzzaaaqqq'};
+let currentUser = null;
+let allStaff = {};
+
+// Realtime listener for data
+db.ref('users').on('value', (snapshot) => {
+    allStaff = snapshot.val() || {};
+    if(currentUser && currentUser.role === 'admin') refreshAdminUI();
+    if(currentUser && currentUser.role !== 'admin') {
+        currentUser = allStaff[currentUser.username];
+        updateStaffUI();
+    }
+});
+
+// Auth Logic
+function login() {
+    const u = document.getElementById('username').value;
+    const p = document.getElementById('password').value;
+
+    if(u === adminCred.user && p === adminCred.pass) {
+        currentUser = {username: 'admin', role: 'admin'};
+        setupAdminView();
+    } else if(allStaff[u] && allStaff[u].password === p) {
+        currentUser = allStaff[u];
+        setupStaffView();
+    } else {
+        document.getElementById('login-error').innerText = "Wrong details!";
+    }
+}
+
+function logout() {
+    location.reload();
+}
+
+// UI Setup
+function setupAdminView() {
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('dashboard').style.display = 'block';
+    document.getElementById('admin-menu').style.display = 'block';
+    showPanel('summary');
+}
+
+function setupStaffView() {
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('dashboard').style.display = 'block';
+    document.getElementById('staff-menu').style.display = 'block';
+    showPanel('staff-workspace');
+    updateStaffUI();
+}
+
+function showPanel(id) {
+    document.querySelectorAll('.panel').forEach(p => p.style.display = 'none');
+    document.getElementById(id + '-panel').style.display = 'block';
+    if(window.innerWidth <= 768) toggleSidebar();
+}
+
+function toggleSidebar() {
+    document.getElementById('sidebar').classList.toggle('open');
+    document.querySelector('.sidebar-overlay').classList.toggle('active');
+}
+
+// Admin Actions
+function addEmployee() {
+    const name = document.getElementById('new-name').value;
+    const user = document.getElementById('new-user').value;
+    const pass = document.getElementById('new-pass').value;
+    const role = document.getElementById('new-role').value;
+
+    if(!name || !user) return alert("Fill all!");
+    
+    db.ref('users/' + user).set({
+        name, username: user, password: pass, role,
+        report: {calls:0, received:0, delivery:0},
+        attendance: {inTime: null, outTime: null},
+        merchant: {m1d:0, m1z:0, m2d:0, m2z:0}
+    });
+    document.getElementById('add-form').style.display = 'none';
+}
+
+function deleteUser(u) {
+    if(confirm("Delete " + u + "?")) db.ref('users/' + u).remove();
+}
+
+function refreshAdminUI() {
+    let tc=0, cr=0, ed=0;
+    const staffBody = document.querySelector('#staff-table tbody');
+    const attBody = document.querySelector('#admin-attendance-table tbody');
+    const mngBody = document.querySelector('#admin-manager-table tbody');
+    
+    staffBody.innerHTML = ''; attBody.innerHTML = ''; mngBody.innerHTML = '';
+
+    Object.values(allStaff).forEach(emp => {
+        tc += Number(emp.report?.calls || 0);
+        cr += Number(emp.report?.received || 0);
+        ed += Number(emp.report?.delivery || 0);
+
+        staffBody.innerHTML += `<tr><td>${emp.name}</td><td>${emp.role}</td><td>${emp.username}</td><td><button onclick="deleteUser('${emp.username}')">Del</button></td></tr>`;
+        
+        let status = emp.attendance?.inTime ? '<span class="badge badge-present">Present</span>' : '<span class="badge" style="background:red">Absent</span>';
+        attBody.innerHTML += `<tr><td>${emp.name}</td><td>${emp.role}</td><td>${emp.attendance?.inTime || '-'}</td><td>${emp.attendance?.outTime || '-'}</td><td>${status}</td></tr>`;
+
+        if(emp.role === 'manager') {
+            const m = emp.merchant || {};
+            mngBody.innerHTML += `<tr><td>${emp.name}</td><td>${m.m1d||0}</td><td>${m.m1z||0}</td><td>${m.m2d||0}</td><td>${m.m2z||0}</td><td>${(Number(m.m1d)+Number(m.m2d))||0}</td></tr>`;
+        }
+    });
+
+    document.getElementById('admin-total-calls').innerText = tc;
+    document.getElementById('admin-call-received').innerText = cr;
+    document.getElementById('admin-estimated-delivery').innerText = ed;
+}
+
+// Staff Actions
+function updateStaffUI() {
+    const att = currentUser.attendance || {};
+    const status = document.getElementById('att-status');
+    const inBtn = document.getElementById('btn-office-in');
+    const outBtn = document.getElementById('btn-office-out');
+
+    if(att.inTime && !att.outTime) {
+        status.innerText = "Logged in at: " + att.inTime;
+        inBtn.disabled = true; outBtn.disabled = false;
+    } else if(att.inTime && att.outTime) {
+        status.innerText = "Shift Over. In: "+att.inTime+" Out: "+att.outTime;
+        inBtn.disabled = true; outBtn.disabled = true;
+    } else {
+        status.innerText = "Not clocked in today";
+        inBtn.disabled = false; outBtn.disabled = true;
+    }
+
+    if(currentUser.role === 'manager') document.getElementById('mgr-section').style.display = 'block';
+}
+
+function punchAttendance(type) {
+    const time = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+    const path = 'users/' + currentUser.username + '/attendance/';
+    if(type === 'in') db.ref(path + 'inTime').set(time);
+    else db.ref(path + 'outTime').set(time);
+}
+
+function submitCallReport() {
+    const data = {
+        calls: document.getElementById('my-calls').value || 0,
+        received: document.getElementById('my-received').value || 0,
+        delivery: document.getElementById('my-delivery').value || 0
+    };
+    db.ref('users/' + currentUser.username + '/report').set(data);
+    alert("Call Report Saved!");
+}
+
+function submitMerchant() {
+    const data = {
+        m1d: document.getElementById('m1d').value || 0,
+        m1z: document.getElementById('m1z').value || 0,
+        m2d: document.getElementById('m2d').value || 0,
+        m2z: document.getElementById('m2z').value || 0
+    };
+    db.ref('users/' + currentUser.username + '/merchant').set(data);
+    alert("Merchant Data Saved!");
+}
+
+function toggleAddForm() {
+    const f = document.getElementById('add-form');
+    f.style.display = f.style.display === 'none' ? 'block' : 'none';
+}
+</script>
+</body>
+</html>
